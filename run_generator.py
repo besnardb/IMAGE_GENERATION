@@ -14,7 +14,7 @@ from astropy.wcs import WCS
 from random_sky_parameters import draw_random_image_parameters
 from image_generator import generate_image_from_components
 from gaussian_random_fields import make_grid
-from utils import np_to_fits, _show, create_new_header
+from utils import np_to_fits, _show, create_new_header, save_catalog_npz
 
 from generate_lotss_catalog.catalog import xcatalog
 
@@ -44,11 +44,15 @@ def make_compsite_image(cfg, grid):
         print(f"  [{i+1}] {obj_names}  "
             f"mean={float(np.mean(img_nebula)):.4f}  max={float(np.max(img_nebula)):.2f}", flush=True)
 
-        out = os.path.join(cfg.general.output_dir, f"composite_{i+1}.fits")
+        out_tot = os.path.join(cfg.general.output_dir, f"composite_{i+1}.fits")
+        out_neb = os.path.join(cfg.general.output_dir, f"diffuse_{i+1}.fits")
+        out_sources = os.path.join(cfg.general.output_dir, f"source_catalog_{i+1}.npz")
         ref_freq = float((float(cfg.general.freq_start_hz) + float(cfg.general.freq_end_hz)) / 2)
-        image_sources = generate_lotss_catalog(cfg, ref_freq=ref_freq)
+        image_sources, sources_skymodel = generate_lotss_catalog(cfg, ref_freq=ref_freq)
         image_total = img_nebula + image_sources
-        np_to_fits(image_total, out, ref_freq=ref_freq)
+        np_to_fits(image_total, out_tot, ref_freq=ref_freq)
+        np_to_fits(img_nebula, out_neb, ref_freq=ref_freq)
+        save_catalog_npz(sources_skymodel, out_sources)
 
         if use_cupy:
             cp.get_default_memory_pool().free_all_blocks() # free GPU memory
@@ -72,7 +76,7 @@ def generate_lotss_catalog(cfg, ref_freq=None):
     for xi, yi, flux in zip(x.astype(int), y.astype(int), sources_skymodel.cat["Flux"]):
         image[yi, xi] = flux[0]  # Accumulate flux if multiple sources fall into the same pixel
     
-    return image
+    return image, sources_skymodel
 
 
 

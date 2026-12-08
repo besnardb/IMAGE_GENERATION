@@ -54,6 +54,21 @@ def np_to_fits(img_xp, out_path, ref_freq):
     fits.PrimaryHDU(img_xp, header=header).writeto(
                     out_path, overwrite=True
                 )
+
+def save_catalog_npz(sky_catalog, output_path):
+    plain_catalog = sky_catalog.cat.pint.dequantify()  # retire les unités pint
+
+    arrays = {}
+    for column_name, column in plain_catalog.variables.items():
+        values = column.values
+        if values.dtype == object:  # évite d'avoir besoin de pickle
+            values = values.astype(str)
+        arrays[column_name] = values
+
+    arrays["reference_freq"] = plain_catalog.attrs["reference_freq"]
+    arrays["reference_freq_unit"] = plain_catalog.attrs["reference_freq_unit"]
+
+    np.savez_compressed(output_path, **arrays)
     
 def _show(ax, img, title="", cmap="inferno", diverging=False, norm=None):
     """Helper: display one image in an axes."""
